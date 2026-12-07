@@ -3713,7 +3713,7 @@ let SW = 0, SH = 0;
 function sizeSheet(){
   const r = scv.getBoundingClientRect(); if (!r.width) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  SW = r.width; SH = Math.round(r.width * 0.36);
+  SW = r.width; SH = Math.round(r.width * (SONG && SONG.embeddedPages ? 0.5 : 0.36));  // the engraved hymns get a taller strip so the words read larger
   scv.style.height = SH + 'px';
   scv.width = Math.round(SW * dpr); scv.height = Math.round(SH * dpr);
   sg.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3826,11 +3826,26 @@ function sheetPos(){
   let list = r ? r.barList : sectionBars();
   if (!list || !list.length) list = SECTIONS[SONG.practice[0].sec];
   if (!list || !list.length) return null;
-  if (!r || !ctx) return { m:list[0].m, f:0 };
+  if (!r || !ctx) return { m:list[0].m, f:0, label:list[0].label };
   const beat = S.run ? (ctx.currentTime - r.t0) / r.spb : r.totalBeats - 0.01;
-  if (beat < r.countIn) return { m:list[0].m, f:0 };
+  if (beat < r.countIn) return { m:list[0].m, f:0, label:list[0].label };
   const { i, inBar, len } = barAt(r, beat);
-  return { m:list[i].m, f:Math.max(0, Math.min(1, inBar / len)) };
+  return { m:list[i].m, f:Math.max(0, Math.min(1, inBar / len)), label:list[i].label };
+}
+/* ---------- only the verse being sung under the notes ---------- */
+// The printed pages stack every verse's words between the staves. For the engraved hymns below, the sheet shows only the lyric line of the
+// verse being sung ("Verse 2" shows line 2; a chorus or a lesson line like "Verse · line 1" shows verse 1), so the picture can be drawn larger.
+// Per song, per printed line of music: [y0, y1 as in the song's bar boxes, edges of the lyric lines in page px (at 850 wide) below y0, the lyric line that holds verse 1, 2, 3…].
+const LYRIC_ROWS = {"in-the-garden":[[0.0507,0.2164,[105.0,124.0,143.0,162.0],[0,1,2]],[0.2237,0.3792,[97.3,116.3,135.3,154.3],[0,1,2]],[0.3865,0.542,[92.1,112.3,132.4,152.5],[0,1,2]],[0.5519,0.6789,[96.3,115.3],[0,0,0]],[0.6837,0.8208,[100.9,119.9],[0,0,0]],[0.8289,0.9652,[95.4,114.4],[0,0,0]]],"dare-to-stand-like-joshua":[[0.0403,0.1587,[91.3,110.3,129.3,148.3],[0,1,2]],[0.1645,0.2836,[93.0,112.4,131.8,151.1],[0,1,2]],[0.292,0.4104,[91.3,110.3,129.3,148.3],[0,1,2]],[0.4162,0.5353,[93.2,112.2,131.2,150.2],[0,1,2]],[0.5437,0.6496,[91.3,110.3],[0,0,0]],[0.6573,0.7619,[97.3,116.3],[0,0,0]],[0.7696,0.8722,[96.8,115.8],[0,0,0]],[0.8799,0.9745,[92.7,111.7],[0,0,0]]],"amazing-grace":[[0.1185,0.5064,[94.7,111.7,128.7,145.8,162.8,179.8],[0,1,2,3,4]],[0.5094,0.9188,[94.7,111.7,128.7,145.8,162.8,179.8],[0,1,2,3,4]]],"be-thou-my-vision":[[0.1293,0.5155,[77.3,91.7,106.1,120.5,134.8,149.2],[0,1,2,3,4]],[0.5101,0.9114,[85.9,100.3,114.7,129.1,143.4,157.8],[0,1,2,3,4]]],"come-thou-fount":[[0.0986,0.3706,[70.6,84.6,98.5,112.4,126.4,140.3],[0,1,2,3,4]],[0.3663,0.6383,[75.9,90.1,104.3,118.5,132.7,146.9],[0,1,2,3,4]],[0.6415,0.9324,[76.0,90.2,104.4,118.6,132.8,147.0],[0,1,2,3,4]]],"holy-holy-holy":[[0.1457,0.5218,[74.9,87.7,100.5,113.2,126.0],[0,1,2,3]],[0.5189,0.9001,[74.9,87.7,100.5,113.2,126.0],[0,1,2,3]]],"it-is-well-with-my-soul":[[0.109,0.4053,[71.9,85.1,98.2,111.3,124.5,137.6],[0,1,2,3,4]],[0.4037,0.7038,[71.3,84.7,98.1,111.5,124.9,138.3],[0,1,2,3,4]],[0.7062,0.9253,[68.5,81.7],[0,0,0,0,0]]],"nearer-my-god-to-thee":[[0.0733,0.3015,[100.0,119.0,138.0,157.0,176.0,195.0],[0,1,2,3,4]],[0.3083,0.5365,[100.0,119.0,138.0,157.0,176.0,195.0],[0,1,2,3,4]],[0.5362,0.7561,[101.4,120.4,139.4,158.4,177.4,196.4],[0,1,2,3,4]],[0.7723,0.9573,[99.5,118.5,137.5],[0,0,0,0,1]]],"blessed-assurance":[[0.0805,0.304,[83.3,99.7,116.2,132.7],[0,1,2]],[0.3134,0.5461,[88.6,105.0,121.5,138.0],[0,1,2]],[0.544,0.7246,[79.4,95.6],[0,0,0]],[0.7398,0.9448,[93.8,110.0],[0,0,0]]],"what-a-friend":[[0.0679,0.2828,[104.3,123.7,143.1,162.4],[0,1,2]],[0.2926,0.5109,[108.4,127.8,147.2,166.5],[0,1,2]],[0.5206,0.7389,[92.7,111.7,130.7,149.7],[0,1,2]],[0.7352,0.9535,[108.6,127.6,146.6,165.6],[0,1,2]]],"the-lily-of-the-valley":[[0.0715,0.2467,[96.1,114.5,132.9,151.4],[0,1,2]],[0.2539,0.4291,[97.1,114.5,131.9,149.3],[0,1,2]],[0.4363,0.6198,[92.1,110.1,128.2,146.3],[0,1,2]],[0.6188,0.7885,[92.1,110.1,128.2,146.3],[0,1,2]],[0.7984,0.9591,[96.6,114.0],[0,0,0]]],"christ-liveth-in-me":[[0.0691,0.3103,[108.9,128.3,147.7,167.0,186.4],[0,1,2,3]],[0.3134,0.5512,[105.0,124.0,143.0,162.0,181.0],[0,1,2,3]],[0.5542,0.7509,[92.7,111.7],[0,0,0,0]],[0.7419,0.9557,[232.8,251.8],[0,0,0,0]]],"stepping-in-the-light":[[0.0769,0.3258,[103.0,120.0,137.0,154.1,171.1],[0,1,2,3]],[0.3277,0.556,[91.3,108.7,126.1,143.4,160.8],[0,1,2,3]],[0.5716,0.7623,[92.5,109.5],[0,0,0,0]],[0.7676,0.948,[87.4,104.4],[0,0,0,0]]],"will-you-not-tell-it-today":[[0.0601,0.2339,[90.9,110.7,130.4,150.2],[0,1,2]],[0.2394,0.426,[96.9,116.7,136.4,156.2],[0,1,2]],[0.4375,0.624,[93.7,112.7,131.7,150.7],[0,1,2]],[0.6266,0.7799,[97.3,116.3],[0,0,0]],[0.7943,0.9594,[102.4,121.4],[0,0,0]]]};
+function verseOf(label){ const m = /^Verse\s+(\d+)\b/.exec(label || ''); return m ? +m[1] : 1; }
+// the strips of the page to draw, top to bottom: [from, to] in page px (the staves above and below the words, and the one lyric line)
+function sheetStrips(M, label, PW, PH){
+  const top = M.y0 * PH, bot = M.y1 * PH, LR = SONG.group && LYRIC_ROWS[SONG.group];
+  const sy = LR && LR.find(s => Math.abs(s[0] - M.y0) < 0.002 && Math.abs(s[1] - M.y1) < 0.002);
+  if (!sy || sy[2].length < 3) return [[top, bot]];
+  const u = PW / 850, e = sy[2].map(x => top + x * u), n = e.length - 1;
+  const k = Math.min(n - 1, sy[3][Math.min(verseOf(label), sy[3].length) - 1] || 0);
+  return [[top, e[0]], [e[k], e[k + 1]], [e[n], bot]];
 }
 function drawSheet(){
   if (!sheet.ok || $('#sheetBox').hidden || !SW) return;
@@ -3842,13 +3857,15 @@ function drawSheet(){
   const pc = sheet.pages[M.p - 1]; if (!pc) return;
   const PW = pc.width, PH = pc.height;
   const px = M.x0 + fraction * (M.x1 - M.x0);
-  const srcH = (M.y1 - M.y0) * PH, srcW = srcH * SW / SH;
+  const strips = sheetStrips(M, pos.label, PW, PH);
+  const srcH = strips.reduce((a, t) => a + (t[1] - t[0]), 0), srcW = srcH * SW / SH;
   const wf = srcW / PW;
   let sx = px - wf * 0.35;
   sx = Math.max(0.03, Math.min(0.97 - wf, sx));
   sg.fillStyle = '#FFFFFF'; sg.fillRect(0, 0, SW, SH);
-  sg.drawImage(pc, sx * PW, M.y0 * PH, srcW, srcH, 0, 0, SW, SH);
   const k = SW / srcW;
+  let dy = 0;
+  for (const t of strips){ const h = t[1] - t[0]; if (h > 0){ sg.drawImage(pc, sx * PW, t[0], srcW, h, 0, dy * k, SW, h * k); dy += h; } }
   const hx0 = (M.x0 - sx) * PW * k, hx1 = (M.x1 - sx) * PW * k;
   sg.fillStyle = 'rgba(181,132,26,0.10)'; sg.fillRect(hx0, 0, hx1 - hx0, SH);
   const x = (px - sx) * PW * k;
