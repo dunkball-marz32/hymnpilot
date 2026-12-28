@@ -4629,7 +4629,7 @@ function vaRefresh(){
     $('#paBadge').textContent = clip.channel + ' · a cappella';
     $('#paService').innerHTML = '<b>' + escapeHtml(clip.service) + '</b> · full video (' + voiceDur(clip.dur) + ')';
     $('#paOpenYt').href = 'https://www.youtube.com/watch?v=' + clip.yt;
-    $('#paNote').textContent = 'Plays the a cappella video so you can watch and sing along. Tap Play along to start.';
+    $('#paNote').textContent = 'Plays the full a cappella video (' + voiceDur(clip.dur) + ') so you can watch and sing along. Tap Play along to start.';
   } else {
     const range = hms(clip.start) + '–' + hms(clip.end);
     $('#paBadge').textContent = 'Folsom church of Christ · ' + range;
