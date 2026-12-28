@@ -199,7 +199,37 @@ button,a,label.btn,summary{-webkit-tap-highlight-color:transparent}button:focus-
 #scorePages{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:12px;touch-action:pan-x pan-y pinch-zoom}
 #scorePages img{display:block;width:100%;max-width:none;height:auto;border-bottom:1px solid #dde3ec}
 #scorePages.big img{width:200%}
-#scorePages .pg{font-size:13px;color:#566278;padding:6px 10px;background:#f4f6fa}</style></head>
+#scorePages .pg{font-size:13px;color:#566278;padding:6px 10px;background:#f4f6fa}</style>
+<style id="hp-voice-css">
+.practice-mode #actions{position:static!important}
+.pa-sound{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
+.pa-sound[hidden],.pa-sound [hidden]{display:none!important}
+.pa-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pa-label{font:800 15px var(--display);color:var(--ink)}
+.pa-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--lane);border:1px solid var(--line);border-radius:12px;padding:3px;min-width:170px}
+.pa-seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:800 14px var(--display);cursor:pointer;padding:0 14px}
+.pa-seg button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(46,84,163,.3)}
+.pa-voice{display:flex;flex-direction:column;gap:10px}
+.pa-voice .yt{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.pa-voice .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vw-title{font:800 17px var(--display);color:var(--ink)}
+.vw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.vw-row .hs-src{flex:1 1 180px}
+.vw-row a.btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;padding:8px 16px;font-size:15px}
+#mediaCard h3{margin:0}
+.hs-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hs-head h3{margin:0}
+.hs-badge{display:inline-flex;align-items:center;gap:6px;background:#EAF0FB;color:#233F79;border:1px solid #C9D6F0;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700}
+.hs-src{margin:0;font-size:14px;color:var(--muted)}
+.hs-src b{color:var(--ink)}
+.hs-own{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.hs-own summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:44px;display:flex;align-items:center}
+.hs-own .row{padding-bottom:12px}
+.pa-note{margin:0;font-size:13px;color:var(--muted);line-height:1.4}
+.pa-fallback{margin:0;font-size:13px;color:#7a4b00;background:#FFF6E5;border:1px solid #F1DDB3;border-radius:10px;padding:8px 10px;line-height:1.4}
+@media(max-width:420px){.vw-row a.btn{font-size:14px;padding:8px 12px;min-height:42px}}
+</style>
+</head>
 <body>
 <!-- the HymnPilot logo (branding/files/hymnpilot-logo.svg), drawn once and shown in the header -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="hp-wordmark" viewBox="-3.8 -48.75 243.31 66.67"><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -4406,6 +4436,315 @@ loadUserSongs();
 try { const q = new URLSearchParams(location.search); if (q.get('tab') === 'practice') setTab('practice'); if (q.get('add')){ impStart(); window.scrollTo({ top:0, behavior:'instant' }); } } catch (e) {}
 sizeCanvas();
 requestAnimationFrame(loop);
+
+<!-- hp-voice-js -->
+/* ---------- Play along sound: Tone | Voice (Folsom church of Christ videos) ---------- */
+/* Voice plays the church's YouTube video for this song, from its start time to its end time, in a visible player.
+   Built-in songs are matched by song group, so all four parts (Soprano, Alto, Tenor, Bass) share one clip.
+   Songs without a Folsom match stay on Tone; "Use my own link" still lets the singer add a church video. */
+const FOLSOM_VOICE = {
+  'dare-to-stand-like-joshua': { yt:'poObTdScVCw', start:2852, end:2982, service:'Quarterly Singing - Wed Night-7/2/25' },
+  'amazing-grace':             { yt:'XnV1OgBCEUk', start:2001, end:2139, service:'Fact, Faith, and Feeling - Sun 10:30am Assembly - 11/02/2025' },
+  'come-thou-fount':           { yt:'bR_XH0_LANM', start:447,  end:563,  service:'9/26/21 - WED Singing - 7:00 PM' },
+  'holy-holy-holy':            { yt:'OHJt7nypOi0', start:2358, end:2562, service:'12/29/21 - Wed. 7:00pm - Quarterly Singing' },
+  'it-is-well-with-my-soul':   { yt:'XX78rO6Mly8', start:3096, end:3353, service:'Quarterly Singing - Wed Night - 1/1/25' },
+  'nearer-my-god-to-thee':     { yt:'NBJQqch_bKU', start:1557, end:1711, service:'Living A Gracious Life - Sun 10:30AM Assembly - 2/1/2026' },
+  'blessed-assurance':         { yt:'YxOFIE1vfjg', start:1676, end:1826, service:'3/2/22 - Wed 7:00pm Singing and Prayer Service' },
+  'what-a-friend':             { yt:'cjIIuiedXCA', start:1623, end:1756, service:'6/26/22 10:30am Worship' },
+  'soldiers-of-christ-arise':  { yt:'bR_XH0_LANM', start:591,  end:756,  service:'9/26/21 - WED Singing - 7:00 PM' },
+  'the-lily-of-the-valley':    { yt:'5ERjRnu6xlM', start:1305, end:1473, service:'6/29/22 - Wed Singing 7pm' },
+  'christ-liveth-in-me':       { yt:'8-YGFBhU538', start:1875, end:1987, service:'08/11/2024 - Sunday 10:30am Assembly' },
+  'stepping-in-the-light':     { yt:'-AmTZgtWLWg', start:2830, end:2969, service:'End or Quarter1 Singing - Wed Night - 4/1/26' },
+  'will-you-not-tell-it-today':{ yt:'OQgpTaSvC7k', start:482,  end:618,  service:'John the Baptist - Sun AM Worship Service - 9/20/26' }
+};
+const voiceDur = n => { n = Math.max(0, Math.round(n)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+const VA = { choice:null, mode:'tone', player:null, ready:false, apiFailed:false, apiAsked:false, playing:false, guard:null, loadedKey:null, pendingPlay:false, fromRun:false, clip:null, built:false, lastSong:null };
+
+function vaBuiltIn(){ return !!(SONG && SONG.group && !SONG.imported); }
+function vaOwn(){
+  store.media = store.media || {};
+  const g = SONG.group, m = store.media[g];
+  if (m && m.yt) return { yt:m.yt, start:m.start || 0 };
+  // links saved earlier were kept per part; still honor them
+  for (const s of SONGS) if (s.group === g){ const x = store.media[s.id]; if (x && x.yt) return { yt:x.yt, start:x.start || 0 }; }
+  return null;
+}
+function vaClip(){
+  if (!vaBuiltIn()) return null;
+  const own = vaOwn();
+  if (own) return { yt:own.yt, start:own.start || 0, end:null, own:true, service:'Your church video' };
+  const f = FOLSOM_VOICE[SONG.group];
+  return f ? { ...f, own:false } : null;
+}
+function vaOnline(){ return navigator.onLine !== false && !VA.apiFailed; }
+function vaKey(c){ return c ? c.yt + '@' + c.start + '-' + (c.end || '') : ''; }
+
+function vaBuild(){
+  if (VA.built) return; VA.built = true;
+  const box = document.createElement('div');
+  box.className = 'pa-sound'; box.id = 'paSound'; box.hidden = true;
+  box.innerHTML = '<div class="pa-head"><span class="pa-label">Play along sound</span>' +
+    '<div class="pa-seg" role="group" aria-label="Play along sound">' +
+    '<button type="button" id="paTone" aria-pressed="false">Tone</button>' +
+    '<button type="button" id="paVoice" aria-pressed="false">Voice</button></div></div>' +
+    '<p class="pa-fallback" id="paFallback" hidden></p>' +
+    '<div class="pa-voice" id="paVoiceBox" hidden>' +
+    '<div class="hs-head"><span class="vw-title" id="paTitle">Hear it sung · A cappella</span><span class="hs-badge" id="paBadge"></span></div>' +
+    '<div class="yt" id="voicePlayer"><div id="voicePlayerInner"></div></div>' +
+    '<div class="vw-row"><p class="hs-src" id="paService"></p>' +
+    '<a class="btn" id="paOpenYt" target="_blank" rel="noopener" href="#">Open on YouTube</a></div></div>' +
+    '<details class="hs-own" id="paOwn"><summary>Use my own link</summary><div id="paOwnBody"></div></details>' +
+    '<p class="pa-note" id="paNote"></p>';
+  $('#actions').insertAdjacentElement('afterend', box);
+  // move the existing church-video form (same ids, same save/remove buttons) into "Use my own link"
+  const body = $('#paOwnBody');
+  const form = $('#ytForm'), saveRow = $('#ytSave').parentElement;
+  const note = saveRow.nextElementSibling && saveRow.nextElementSibling.classList.contains('note') ? saveRow.nextElementSibling : null;
+  body.appendChild(form); body.appendChild(saveRow); if (note) body.appendChild(note);
+  $('#paTone').addEventListener('click', () => vaChoose('tone'));
+  $('#paVoice').addEventListener('click', () => vaChoose('voice'));
+  window.addEventListener('offline', () => { vaPause(true); VA.apiFailed = false; vaRefresh(); if (S.tab === 'practice') setFeedback('You’re offline, so Play along uses Tone.', 'warn'); });
+  window.addEventListener('online', () => { VA.apiFailed = false; vaRefresh(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) vaPause(false); });
+}
+function vaLoadApi(){
+  if (VA.apiAsked || !vaOnline()) return;
+  VA.apiAsked = true;
+  if (window.YT && window.YT.Player){ VA.ready = true; return; }
+  const prev = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => { VA.ready = true; if (typeof prev === 'function') prev(); vaRefresh(); if (VA.pendingPlay){ VA.pendingPlay = false; vaPlayVideo(); } };
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+  s.onerror = () => { VA.apiFailed = true; vaRefresh(); };
+  document.head.appendChild(s);
+  setTimeout(() => { if (!VA.ready){ VA.apiFailed = true; if (VA.pendingPlay){ VA.pendingPlay = false; vaFallback('The church video could not load, so Play along uses Tone.'); } else vaRefresh(); } }, 12000);
+}
+function vaEnsurePlayer(){
+  if (!VA.ready || VA.player || !VA.clip) return;
+  const c = VA.clip;
+  const host = document.createElement('div'); host.id = 'voicePlayerInner';
+  $('#voicePlayer').replaceChildren(host);
+  const vars = { start:c.start, playsinline:1, rel:0, modestbranding:1, enablejsapi:1 };
+  if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+  if (c.end) vars.end = c.end;
+  VA.loadedKey = vaKey(c); VA.createdKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c);
+  VA.playerReady = false;
+  VA.player = new YT.Player(host, { videoId:c.yt, width:'100%', height:'100%', playerVars:vars, events:{ onReady:vaPlayerReady, onStateChange:vaState, onError:vaError } });
+}
+function vaCueClip(){
+  const c = VA.clip; if (!c || !VA.player || !VA.ready) return;
+  const k = vaKey(c);
+  if (VA.loadedKey === k) return;
+  VA.playing = false; VA.pendingPlay = false; vaStopGuard();
+  if (!VA.playerReady) return;
+  VA.loadedKey = k; $('#voicePlayer').dataset.clip = k;
+  try {
+    const args = { videoId:c.yt, startSeconds:c.start };
+    if (c.end) args.endSeconds = c.end;
+    VA.player.cueVideoById(args);
+  } catch (e) {}
+}
+function vaPlayerReady(){
+  VA.playerReady = true;
+  const c = VA.clip; if (!c) return;
+  const args = { videoId:c.yt, startSeconds:c.start }; if (c.end) args.endSeconds = c.end;
+  try {
+    if (VA.pendingPlay){ VA.pendingPlay = false; VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c); VA.player.loadVideoById(args); }
+    else if (VA.loadedKey !== vaKey(c) || VA.createdKey !== vaKey(c)){ VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c); VA.player.cueVideoById(args); }
+  } catch (e) {}
+}
+function vaError(){
+  VA.playing = false; vaStopGuard();
+  if (VA.mode === 'voice') vaFallback('This church video can’t play here, so Play along uses Tone. You can still use Open on YouTube.');
+}
+function vaState(e){
+  const st = e.data;
+  if (st === YT.PlayerState.PLAYING){
+    VA.playing = true; vaStartGuard();
+    // started from inside the video: never let the tone Play along sound at the same time
+    if (S.run && !(S.run.mode === 'along' && S.run.voice)){ stopRun(); }
+    if (!S.run && S.tab === 'practice' && VA.mode === 'voice'){
+      VA.fromVideo = true;
+      startRun(sectionBars(), runOpts('along'));
+      VA.fromVideo = false;
+    }
+    updateRunButtons();
+  } else if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED || st === YT.PlayerState.CUED){
+    const was = VA.playing;
+    VA.playing = false; vaStopGuard();
+    if (was && S.run && S.run.voice) stopRun();
+    if (st === YT.PlayerState.ENDED && VA.clip){ try { VA.player.seekTo(VA.clip.start, true); VA.player.pauseVideo(); } catch (x) {} }
+    updateRunButtons();
+  }
+}
+function vaStartGuard(){
+  vaStopGuard();
+  VA.guard = setInterval(() => {
+    const c = VA.clip; if (!c || !VA.player || !c.end) return;
+    let t = 0; try { t = VA.player.getCurrentTime(); } catch (e) { return; }
+    if (t >= c.end - 0.05){
+      try { VA.player.pauseVideo(); VA.player.seekTo(c.start, true); } catch (e) {}
+      VA.playing = false; vaStopGuard();
+      if (S.run && S.run.voice) stopRun();
+      updateRunButtons();
+      if (S.tab === 'practice') setFeedback('The church video stopped at ' + hms(c.end) + '. Again, or tap My turn when you’re ready.');
+    }
+  }, 200);
+}
+function vaStopGuard(){ if (VA.guard){ clearInterval(VA.guard); VA.guard = null; } }
+function vaPlayVideo(){
+  const c = VA.clip; if (!c) return;
+  if (!VA.ready || !VA.player || !VA.playerReady){ VA.pendingPlay = true; vaLoadApi(); vaEnsurePlayer(); return; }
+  try {
+    const t = VA.player.getCurrentTime ? VA.player.getCurrentTime() : 0;
+    const loaded = VA.loadedKey === vaKey(c);
+    if (!loaded){
+      VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c);
+      const args = { videoId:c.yt, startSeconds:c.start }; if (c.end) args.endSeconds = c.end;
+      VA.player.loadVideoById(args);
+    } else {
+      if (VA.fromVideo){ VA.fromVideo = false; return; }
+      if (t < c.start - 0.5 || (c.end && t >= c.end - 0.3)) VA.player.seekTo(c.start, true);
+      VA.player.playVideo();
+    }
+  } catch (e) {}
+}
+function vaPause(reset){
+  VA.pendingPlay = false; vaStopGuard();
+  if (VA.player && VA.ready){
+    try { VA.player.pauseVideo(); if (reset && VA.clip) VA.player.seekTo(VA.clip.start, true); } catch (e) {}
+  }
+  VA.playing = false;
+}
+function vaFallback(msg){
+  VA.choice = 'tone';
+  vaPause(false);
+  $('#paFallback').textContent = msg; $('#paFallback').hidden = false;
+  vaRefresh();
+}
+function vaChoose(mode){
+  $('#paFallback').hidden = true;
+  if (mode === 'voice'){
+    if (!vaClip()){ $('#paOwn').open = true; setFeedback('No church video for this song yet. Paste a YouTube link under Use my own link to sing along with a voice.', 'warn'); return; }
+    if (!vaOnline()){ vaFallback(navigator.onLine === false ? 'You’re offline, so Play along uses Tone.' : 'The church video could not load, so Play along uses Tone.'); return; }
+  }
+  if (S.run) stopRun();
+  vaPause(false);
+  VA.choice = mode;
+  vaRefresh();
+}
+function vaRefresh(){
+  vaBuild();
+  const panel = $('#paSound');
+  const show = vaBuiltIn() && S.tab === 'practice';
+  panel.hidden = !show;
+  const mc = $('#mediaCard'), h = mc.querySelector('h3');
+  if (!show){
+    if (h && h.dataset.orig){ h.textContent = h.dataset.orig; delete h.dataset.orig; }
+    $('#ytBox').hidden = false;
+    vaPause(false);
+    return;
+  }
+  // lower card keeps only the practice recording, so the video is never shown twice
+  if (h && h.textContent !== 'Practice recording'){ h.dataset.orig = h.textContent; h.textContent = 'Practice recording'; }
+  $('#ytBox').hidden = true;
+  const clip = vaClip();
+  const changed = VA.lastSong !== SONG.group;
+  VA.lastSong = SONG.group;
+  if (changed){ VA.choice = null; $('#paFallback').hidden = true; $('#paOwn').open = false; }
+  let mode = VA.choice || (FOLSOM_VOICE[SONG.group] ? 'voice' : 'tone');
+  if (!clip) mode = 'tone';
+  if (mode === 'voice' && !vaOnline()){
+    mode = 'tone';
+    $('#paFallback').textContent = navigator.onLine === false ? 'You’re offline, so Play along uses Tone.' : 'The church video could not load, so Play along uses Tone.';
+    $('#paFallback').hidden = false;
+  }
+  if (mode !== VA.mode && VA.mode === 'voice') vaPause(false);
+  VA.mode = mode; VA.clip = clip;
+  $('#paTone').classList.toggle('on', mode === 'tone'); $('#paTone').setAttribute('aria-pressed', String(mode === 'tone'));
+  $('#paVoice').classList.toggle('on', mode === 'voice'); $('#paVoice').setAttribute('aria-pressed', String(mode === 'voice'));
+  const vb = $('#paVoiceBox');
+  vb.hidden = !(mode === 'voice' && clip);
+  if (clip){
+    const range = hms(clip.start) + (clip.end ? '–' + hms(clip.end) : '');
+    $('#paBadge').textContent = (clip.own ? 'Your link' : 'Folsom church of Christ') + ' · ' + range;
+    $('#paTitle').textContent = clip.own ? 'Hear it sung · your link' : 'Hear it sung · A cappella';
+    $('#paService').innerHTML = clip.end
+      ? '<b>' + escapeHtml(clip.service) + '</b> · stops at ' + hms(clip.end) + ' (' + voiceDur(clip.end - clip.start) + ')'
+      : '<b>' + escapeHtml(clip.service) + '</b> · starts at ' + hms(clip.start);
+    const a = $('#paOpenYt'); a.href = 'https://www.youtube.com/watch?v=' + clip.yt + '&t=' + (clip.start || 0) + 's';
+    $('#paNote').textContent = clip.end
+      ? 'Voice plays the church’s video from ' + hms(clip.start) + ' and stops at ' + hms(clip.end) + ', so you can watch and sing along. Tap Play along to start. Offline, Play along uses Tone.'
+      : 'Voice plays your video from ' + hms(clip.start) + ', so you can watch and sing along. Tap Play along to start. Offline, Play along uses Tone.';
+  } else {
+    $('#paNote').textContent = 'This song uses Tone for now. To sing along with a voice, paste a church video under Use my own link.';
+  }
+  if (mode === 'voice' && clip && vaOnline()){ vaLoadApi(); vaEnsurePlayer(); vaCueClip(); }
+  updateRunButtons();
+}
+function vaWantsVoice(o){
+  return S.tab === 'practice' && o && o.mode === 'along' && VA.mode === 'voice' && vaBuiltIn() && !!VA.clip && vaOnline() && !$('#paSound').hidden;
+}
+
+/* hook the existing playback so Voice replaces the tones, and the video always stops with the run */
+const vaStartRun0 = startRun;
+startRun = function(barList, o){
+  const voice = vaWantsVoice(o);
+  if (!voice) vaPause(false);
+  vaStartRun0(barList, o);
+  if (voice && S.run){
+    S.run.voice = true;
+    try { S.run.bus.gain.value = 0; } catch (e) {}
+    if (!VA.playing) vaPlayVideo();
+  }
+};
+const vaStopRun0 = stopRun;
+stopRun = function(){
+  const wasVoice = !!(S.run && S.run.voice);
+  vaStopRun0();
+  if (wasVoice || VA.playing) vaPause(false);
+  updateRunButtons();
+};
+const vaUpdateRunButtons0 = updateRunButtons;
+updateRunButtons = function(){
+  vaUpdateRunButtons0();
+  const st = $('#stopBtn');
+  if (st && VA.playing && !S.run) st.disabled = false;
+};
+const vaRenderMedia0 = renderMedia;
+renderMedia = async function(){
+  await vaRenderMedia0();
+  vaRefresh();
+};
+const vaSetTab0 = setTab;
+setTab = function(tab){
+  if (tab !== 'practice') vaPause(false);
+  vaSetTab0(tab);
+  vaRefresh();
+};
+$('#ytSave').addEventListener('click', () => {
+  if (!vaBuiltIn() || !store.media) return;
+  const m = store.media[mediaKey(SONG)];
+  if (m && m.yt && ytId($('#ytUrl').value) === m.yt){ store.media[SONG.group] = { yt:m.yt, start:m.start || 0 }; save(); }
+  vaRefresh();
+});
+$('#ytClear').addEventListener('click', () => {
+  if (!vaBuiltIn() || !store.media) return;
+  const g = store.media[SONG.group]; if (g){ delete g.yt; delete g.start; }
+  for (const s of SONGS) if (s.group === SONG.group){ const x = store.media[s.id]; if (x){ delete x.yt; delete x.start; } }
+  save(); renderMedia();
+});
+const vaRenderMedia1 = renderMedia;
+renderMedia = async function(){
+  await vaRenderMedia1();
+  if (!vaBuiltIn()) return;
+  const own = vaOwn();
+  $('#ytUrl').value = own ? 'https://youtu.be/' + own.yt : '';
+  $('#ytStart').value = own && own.start ? hms(own.start) : '';
+  $('#ytClear').hidden = !own;
+};
+vaBuild();
+vaRefresh();
+<!-- /hp-voice-js -->
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(() => {});
 })();
 </script>
