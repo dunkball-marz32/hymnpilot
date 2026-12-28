@@ -202,6 +202,7 @@ button,a,label.btn,summary{-webkit-tap-highlight-color:transparent}button:focus-
 #scorePages .pg{font-size:13px;color:#566278;padding:6px 10px;background:#f4f6fa}</style>
 <style id="hp-voice-css">
 .practice-mode #actions{position:static!important}
+#stageCard.pa-on #actions{position:static!important}
 .pa-sound{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .pa-sound[hidden],.pa-sound [hidden]{display:none!important}
 .pa-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4635,7 +4636,9 @@ function vaChoose(mode){
 function vaRefresh(){
   vaBuild();
   const panel = $('#paSound');
-  const show = vaBuiltIn() && S.tab === 'practice';
+  // The Learn | Practice tabs are hidden in this app, and /app/ opens on Learn, so show the panel on Learn too.
+  const show = vaBuiltIn() && (S.tab === 'practice' || S.tab === 'learn');
+  $('#stageCard').classList.toggle('pa-on', show);
   panel.hidden = !show;
   const mc = $('#mediaCard'), h = mc.querySelector('h3');
   if (!show){
@@ -4682,7 +4685,7 @@ function vaRefresh(){
   updateRunButtons();
 }
 function vaWantsVoice(o){
-  return S.tab === 'practice' && o && o.mode === 'along' && VA.mode === 'voice' && vaBuiltIn() && !!VA.clip && vaOnline() && !$('#paSound').hidden;
+  return (S.tab === 'practice' || S.tab === 'learn') && o && o.mode === 'along' && VA.mode === 'voice' && vaBuiltIn() && !!VA.clip && vaOnline() && !$('#paSound').hidden;
 }
 
 /* hook the existing playback so Voice replaces the tones, and the video always stops with the run */
@@ -4717,7 +4720,7 @@ renderMedia = async function(){
 };
 const vaSetTab0 = setTab;
 setTab = function(tab){
-  if (tab !== 'practice') vaPause(false);
+  if (tab !== 'practice' && tab !== 'learn') vaPause(false);
   vaSetTab0(tab);
   vaRefresh();
 };
