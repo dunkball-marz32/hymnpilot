@@ -2920,11 +2920,18 @@ function pickVoice(){
   } catch (e) {}
 }
 if ('speechSynthesis' in window){ pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
+/* Coach voice only: say each solfege syllable the way it is sung (Ti = "tea", not "T i").
+   Only the spoken text changes; the screen still shows Do, Re, Mi, Fa, Sol, La, Ti.
+   Case-sensitive whole words, so ordinary words like "do", "so", "time" or "solid" are never touched. */
+const SPOKEN_SOLFEGE = {Do:'dough', Re:'ray', Mi:'mee', Fa:'fah', Sol:'soul', La:'lah', Ti:'tea', Di:'dee', Ri:'ree', Fi:'fee', Si:'see', Te:'tay'};
+function spokenSolfege(text){
+  return String(text).replace(/\b(Do|Re|Mi|Fa|Sol|La|Ti|Di|Ri|Fi|Si|Te)\b/g, m => SPOKEN_SOLFEGE[m]);
+}
 function say(text){
   if (!store.voice || !('speechSynthesis' in window) || !text) return;
   try {
     const go = () => {
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(spokenSolfege(text));
       u.rate = 1; u.pitch = 1; u.lang = 'en-US'; if (voicePick) u.voice = voicePick;
       speechSynthesis.speak(u);
     };
