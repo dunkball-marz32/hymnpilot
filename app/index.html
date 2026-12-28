@@ -203,6 +203,7 @@ button,a,label.btn,summary{-webkit-tap-highlight-color:transparent}button:focus-
 <style id="hp-voice-css">
 .practice-mode #actions{position:static!important}
 #stageCard.pa-on #actions{position:static!important}
+#ytForm,#ytBox,#ytSave,#ytClear,#paOwn,#paTone,#paVoice,#paFallback{display:none!important}
 .pa-sound{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .pa-sound[hidden],.pa-sound [hidden]{display:none!important}
 .pa-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4439,10 +4440,12 @@ sizeCanvas();
 requestAnimationFrame(loop);
 
 <!-- hp-voice-js -->
-/* ---------- Play along sound: Tone | Voice (Folsom church of Christ videos) ---------- */
-/* Voice plays the church's YouTube video for this song, from its start time to its end time, in a visible player.
-   Built-in songs are matched by song group, so all four parts (Soprano, Alto, Tenor, Bass) share one clip.
-   Songs without a Folsom match stay on Tone; "Use my own link" still lets the singer add a church video. */
+/* ---------- Play along with the church video (Folsom church of Christ) ---------- */
+/* On the 13 songs with a Folsom church of Christ video, Play along plays that video in a visible player,
+   from its start time to its end time, instead of the tones. Built-in songs are matched by song group,
+   so all four parts (Soprano, Alto, Tenor, Bass) share one clip.
+   Songs without a church video, and offline use, quietly play the normal tones. There is no toggle
+   and no way to add a personal link. */
 const FOLSOM_VOICE = {
   'dare-to-stand-like-joshua': { yt:'poObTdScVCw', start:2852, end:2982, service:'Quarterly Singing - Wed Night-7/2/25' },
   'amazing-grace':             { yt:'XnV1OgBCEUk', start:2001, end:2139, service:'Fact, Faith, and Feeling - Sun 10:30am Assembly - 11/02/2025' },
@@ -4456,56 +4459,39 @@ const FOLSOM_VOICE = {
   'the-lily-of-the-valley':    { yt:'5ERjRnu6xlM', start:1305, end:1473, service:'6/29/22 - Wed Singing 7pm' },
   'christ-liveth-in-me':       { yt:'8-YGFBhU538', start:1875, end:1987, service:'08/11/2024 - Sunday 10:30am Assembly' },
   'stepping-in-the-light':     { yt:'-AmTZgtWLWg', start:2830, end:2969, service:'End or Quarter1 Singing - Wed Night - 4/1/26' },
-  'will-you-not-tell-it-today':{ yt:'OQgpTaSvC7k', start:482,  end:618,  service:'John the Baptist - Sun AM Worship Service - 9/20/26' }
+  'will-you-not-tell-it-today':{ yt:'OQgpTaSvC7k', start:482,  end:618,  service:'John the Baptist - Sun AM Worship Service - 9/20/26' },
+  // full standalone a cappella videos (not Folsom church of Christ): play from 0:00 to the end of the video
+  'in-the-garden':            { yt:'tGz4ua8so8c', start:0, end:null, full:true, channel:'John Rogers acapella Gospel Hymns', service:'I Come to the Garden Alone - acapella hymn with lyrics', dur:182 },
+  'be-thou-my-vision':        { yt:'3Z3ryclhkPM', start:0, end:null, full:true, channel:'John Rogers acapella Gospel Hymns', service:'Be Thou My Vision - a Capella Hymn', dur:178 }
 };
 const voiceDur = n => { n = Math.max(0, Math.round(n)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
-const VA = { choice:null, mode:'tone', player:null, ready:false, apiFailed:false, apiAsked:false, playing:false, guard:null, loadedKey:null, pendingPlay:false, fromRun:false, clip:null, built:false, lastSong:null };
+const VA = { mode:'tone', player:null, ready:false, apiFailed:false, apiAsked:false, playing:false, guard:null, loadedKey:null, pendingPlay:false, fromRun:false, clip:null, built:false, lastSong:null, badClip:null };
 
 function vaBuiltIn(){ return !!(SONG && SONG.group && !SONG.imported); }
-function vaOwn(){
-  store.media = store.media || {};
-  const g = SONG.group, m = store.media[g];
-  if (m && m.yt) return { yt:m.yt, start:m.start || 0 };
-  // links saved earlier were kept per part; still honor them
-  for (const s of SONGS) if (s.group === g){ const x = store.media[s.id]; if (x && x.yt) return { yt:x.yt, start:x.start || 0 }; }
-  return null;
-}
 function vaClip(){
   if (!vaBuiltIn()) return null;
-  const own = vaOwn();
-  if (own) return { yt:own.yt, start:own.start || 0, end:null, own:true, service:'Your church video' };
   const f = FOLSOM_VOICE[SONG.group];
-  return f ? { ...f, own:false } : null;
+  return f ? { ...f } : null;
 }
 function vaOnline(){ return navigator.onLine !== false && !VA.apiFailed; }
-function vaKey(c){ return c ? c.yt + '@' + c.start + '-' + (c.end || '') : ''; }
 
 function vaBuild(){
   if (VA.built) return; VA.built = true;
   const box = document.createElement('div');
   box.className = 'pa-sound'; box.id = 'paSound'; box.hidden = true;
-  box.innerHTML = '<div class="pa-head"><span class="pa-label">Play along sound</span>' +
-    '<div class="pa-seg" role="group" aria-label="Play along sound">' +
-    '<button type="button" id="paTone" aria-pressed="false">Tone</button>' +
-    '<button type="button" id="paVoice" aria-pressed="false">Voice</button></div></div>' +
-    '<p class="pa-fallback" id="paFallback" hidden></p>' +
-    '<div class="pa-voice" id="paVoiceBox" hidden>' +
+  box.innerHTML =
+    '<div class="pa-voice" id="paVoiceBox">' +
     '<div class="hs-head"><span class="vw-title" id="paTitle">Hear it sung · A cappella</span><span class="hs-badge" id="paBadge"></span></div>' +
     '<div class="yt" id="voicePlayer"><div id="voicePlayerInner"></div></div>' +
     '<div class="vw-row"><p class="hs-src" id="paService"></p>' +
     '<a class="btn" id="paOpenYt" target="_blank" rel="noopener" href="#">Open on YouTube</a></div></div>' +
-    '<details class="hs-own" id="paOwn"><summary>Use my own link</summary><div id="paOwnBody"></div></details>' +
     '<p class="pa-note" id="paNote"></p>';
   $('#actions').insertAdjacentElement('afterend', box);
-  // move the existing church-video form (same ids, same save/remove buttons) into "Use my own link"
-  const body = $('#paOwnBody');
-  const form = $('#ytForm'), saveRow = $('#ytSave').parentElement;
-  const note = saveRow.nextElementSibling && saveRow.nextElementSibling.classList.contains('note') ? saveRow.nextElementSibling : null;
-  body.appendChild(form); body.appendChild(saveRow); if (note) body.appendChild(note);
-  $('#paTone').addEventListener('click', () => vaChoose('tone'));
-  $('#paVoice').addEventListener('click', () => vaChoose('voice'));
-  window.addEventListener('offline', () => { vaPause(true); VA.apiFailed = false; vaRefresh(); if (S.tab === 'practice') setFeedback('You’re offline, so Play along uses Tone.', 'warn'); });
-  window.addEventListener('online', () => { VA.apiFailed = false; vaRefresh(); });
+  // nobody can add a personal YouTube link: keep the old church-video form and saved-video box hidden everywhere
+  for (const id of ['ytForm', 'ytBox']) { const n = $('#' + id); if (n) n.hidden = true; }
+  if ($('#ytSave')) { const row = $('#ytSave').parentElement; row.hidden = true; const note = row.nextElementSibling; if (note && note.classList.contains('note')) note.hidden = true; }
+  window.addEventListener('offline', () => { if (S.run && S.run.voice) stopRun(); vaPause(true); vaRefresh(); });
+  window.addEventListener('online', () => { VA.apiFailed = false; if (!VA.ready) VA.apiAsked = false; vaRefresh(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) vaPause(false); });
 }
 function vaLoadApi(){
@@ -4517,8 +4503,9 @@ function vaLoadApi(){
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
   s.onerror = () => { VA.apiFailed = true; vaRefresh(); };
   document.head.appendChild(s);
-  setTimeout(() => { if (!VA.ready){ VA.apiFailed = true; if (VA.pendingPlay){ VA.pendingPlay = false; vaFallback('The church video could not load, so Play along uses Tone.'); } else vaRefresh(); } }, 12000);
+  setTimeout(() => { if (!VA.ready){ VA.apiFailed = true; VA.pendingPlay = false; vaRefresh(); } }, 12000);
 }
+function vaKey(c){ return c ? c.yt + '@' + c.start + '-' + (c.end || '') : ''; }
 function vaEnsurePlayer(){
   if (!VA.ready || VA.player || !VA.clip) return;
   const c = VA.clip;
@@ -4555,7 +4542,9 @@ function vaPlayerReady(){
 }
 function vaError(){
   VA.playing = false; vaStopGuard();
-  if (VA.mode === 'voice') vaFallback('This church video can’t play here, so Play along uses Tone. You can still use Open on YouTube.');
+  if (S.run && S.run.voice) stopRun();
+  VA.badClip = vaKey(VA.clip);
+  vaRefresh();
 }
 function vaState(e){
   const st = e.data;
@@ -4563,7 +4552,7 @@ function vaState(e){
     VA.playing = true; vaStartGuard();
     // started from inside the video: never let the tone Play along sound at the same time
     if (S.run && !(S.run.mode === 'along' && S.run.voice)){ stopRun(); }
-    if (!S.run && S.tab === 'practice' && VA.mode === 'voice'){
+    if (!S.run && (S.tab === 'practice' || S.tab === 'learn') && VA.mode === 'voice'){
       VA.fromVideo = true;
       startRun(sectionBars(), runOpts('along'));
       VA.fromVideo = false;
@@ -4616,79 +4605,47 @@ function vaPause(reset){
   }
   VA.playing = false;
 }
-function vaFallback(msg){
-  VA.choice = 'tone';
-  vaPause(false);
-  $('#paFallback').textContent = msg; $('#paFallback').hidden = false;
-  vaRefresh();
-}
-function vaChoose(mode){
-  $('#paFallback').hidden = true;
-  if (mode === 'voice'){
-    if (!vaClip()){ $('#paOwn').open = true; setFeedback('No church video for this song yet. Paste a YouTube link under Use my own link to sing along with a voice.', 'warn'); return; }
-    if (!vaOnline()){ vaFallback(navigator.onLine === false ? 'You’re offline, so Play along uses Tone.' : 'The church video could not load, so Play along uses Tone.'); return; }
-  }
-  if (S.run) stopRun();
-  vaPause(false);
-  VA.choice = mode;
-  vaRefresh();
-}
 function vaRefresh(){
   vaBuild();
   const panel = $('#paSound');
-  // The Learn | Practice tabs are hidden in this app, and /app/ opens on Learn, so show the panel on Learn too.
-  const show = vaBuiltIn() && (S.tab === 'practice' || S.tab === 'learn');
-  $('#stageCard').classList.toggle('pa-on', show);
-  panel.hidden = !show;
+  // lower card keeps only the practice recording, so no saved YouTube video shows there
   const mc = $('#mediaCard'), h = mc.querySelector('h3');
-  if (!show){
-    if (h && h.dataset.orig){ h.textContent = h.dataset.orig; delete h.dataset.orig; }
-    $('#ytBox').hidden = false;
-    vaPause(false);
-    return;
-  }
-  // lower card keeps only the practice recording, so the video is never shown twice
   if (h && h.textContent !== 'Practice recording'){ h.dataset.orig = h.textContent; h.textContent = 'Practice recording'; }
   $('#ytBox').hidden = true;
   const clip = vaClip();
-  const changed = VA.lastSong !== SONG.group;
-  VA.lastSong = SONG.group;
-  if (changed){ VA.choice = null; $('#paFallback').hidden = true; $('#paOwn').open = false; }
-  let mode = VA.choice || (FOLSOM_VOICE[SONG.group] ? 'voice' : 'tone');
-  if (!clip) mode = 'tone';
-  if (mode === 'voice' && !vaOnline()){
-    mode = 'tone';
-    $('#paFallback').textContent = navigator.onLine === false ? 'You’re offline, so Play along uses Tone.' : 'The church video could not load, so Play along uses Tone.';
-    $('#paFallback').hidden = false;
+  if (VA.lastSong !== SONG.group){ VA.lastSong = SONG.group; }
+  // The Learn | Practice tabs are hidden and /app/ opens on Learn, so the video shows on Learn and Practice.
+  const onScreen = S.tab === 'practice' || S.tab === 'learn';
+  const show = !!clip && onScreen && vaOnline() && VA.badClip !== vaKey(clip);
+  $('#stageCard').classList.toggle('pa-on', show);
+  panel.hidden = !show;
+  if (!show){
+    if (VA.mode === 'voice') vaPause(false);
+    VA.mode = 'tone'; VA.clip = clip;
+    return;
   }
-  if (mode !== VA.mode && VA.mode === 'voice') vaPause(false);
-  VA.mode = mode; VA.clip = clip;
-  $('#paTone').classList.toggle('on', mode === 'tone'); $('#paTone').setAttribute('aria-pressed', String(mode === 'tone'));
-  $('#paVoice').classList.toggle('on', mode === 'voice'); $('#paVoice').setAttribute('aria-pressed', String(mode === 'voice'));
-  const vb = $('#paVoiceBox');
-  vb.hidden = !(mode === 'voice' && clip);
-  if (clip){
-    const range = hms(clip.start) + (clip.end ? '–' + hms(clip.end) : '');
-    $('#paBadge').textContent = (clip.own ? 'Your link' : 'Folsom church of Christ') + ' · ' + range;
-    $('#paTitle').textContent = clip.own ? 'Hear it sung · your link' : 'Hear it sung · A cappella';
-    $('#paService').innerHTML = clip.end
-      ? '<b>' + escapeHtml(clip.service) + '</b> · stops at ' + hms(clip.end) + ' (' + voiceDur(clip.end - clip.start) + ')'
-      : '<b>' + escapeHtml(clip.service) + '</b> · starts at ' + hms(clip.start);
-    const a = $('#paOpenYt'); a.href = 'https://www.youtube.com/watch?v=' + clip.yt + '&t=' + (clip.start || 0) + 's';
-    $('#paNote').textContent = clip.end
-      ? 'Voice plays the church’s video from ' + hms(clip.start) + ' and stops at ' + hms(clip.end) + ', so you can watch and sing along. Tap Play along to start. Offline, Play along uses Tone.'
-      : 'Voice plays your video from ' + hms(clip.start) + ', so you can watch and sing along. Tap Play along to start. Offline, Play along uses Tone.';
+  VA.mode = 'voice'; VA.clip = clip;
+  if (clip.full){
+    $('#paBadge').textContent = clip.channel + ' · a cappella';
+    $('#paService').innerHTML = '<b>' + escapeHtml(clip.service) + '</b> · full video (' + voiceDur(clip.dur) + ')';
+    $('#paOpenYt').href = 'https://www.youtube.com/watch?v=' + clip.yt;
+    $('#paNote').textContent = 'Plays the a cappella video so you can watch and sing along. Tap Play along to start.';
   } else {
-    $('#paNote').textContent = 'This song uses Tone for now. To sing along with a voice, paste a church video under Use my own link.';
+    const range = hms(clip.start) + '–' + hms(clip.end);
+    $('#paBadge').textContent = 'Folsom church of Christ · ' + range;
+    $('#paService').innerHTML = '<b>' + escapeHtml(clip.service) + '</b> · stops at ' + hms(clip.end) + ' (' + voiceDur(clip.end - clip.start) + ')';
+    $('#paOpenYt').href = 'https://www.youtube.com/watch?v=' + clip.yt + '&t=' + clip.start + 's';
+    $('#paNote').textContent = 'Plays the church’s video from ' + hms(clip.start) + ' and stops at ' + hms(clip.end) + ', so you can watch and sing along. Tap Play along to start.';
   }
-  if (mode === 'voice' && clip && vaOnline()){ vaLoadApi(); vaEnsurePlayer(); vaCueClip(); }
+  $('#paTitle').textContent = 'Hear it sung · A cappella';
+  vaLoadApi(); vaEnsurePlayer(); vaCueClip();
   updateRunButtons();
 }
 function vaWantsVoice(o){
   return (S.tab === 'practice' || S.tab === 'learn') && o && o.mode === 'along' && VA.mode === 'voice' && vaBuiltIn() && !!VA.clip && vaOnline() && !$('#paSound').hidden;
 }
 
-/* hook the existing playback so Voice replaces the tones, and the video always stops with the run */
+/* hook the existing playback so the church video replaces the tones, and the video always stops with the run */
 const vaStartRun0 = startRun;
 startRun = function(barList, o){
   const voice = vaWantsVoice(o);
@@ -4723,27 +4680,6 @@ setTab = function(tab){
   if (tab !== 'practice' && tab !== 'learn') vaPause(false);
   vaSetTab0(tab);
   vaRefresh();
-};
-$('#ytSave').addEventListener('click', () => {
-  if (!vaBuiltIn() || !store.media) return;
-  const m = store.media[mediaKey(SONG)];
-  if (m && m.yt && ytId($('#ytUrl').value) === m.yt){ store.media[SONG.group] = { yt:m.yt, start:m.start || 0 }; save(); }
-  vaRefresh();
-});
-$('#ytClear').addEventListener('click', () => {
-  if (!vaBuiltIn() || !store.media) return;
-  const g = store.media[SONG.group]; if (g){ delete g.yt; delete g.start; }
-  for (const s of SONGS) if (s.group === SONG.group){ const x = store.media[s.id]; if (x){ delete x.yt; delete x.start; } }
-  save(); renderMedia();
-});
-const vaRenderMedia1 = renderMedia;
-renderMedia = async function(){
-  await vaRenderMedia1();
-  if (!vaBuiltIn()) return;
-  const own = vaOwn();
-  $('#ytUrl').value = own ? 'https://youtu.be/' + own.yt : '';
-  $('#ytStart').value = own && own.start ? hms(own.start) : '';
-  $('#ytClear').hidden = !own;
 };
 vaBuild();
 vaRefresh();
