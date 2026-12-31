@@ -4460,8 +4460,10 @@ const FOLSOM_VOICE = {
   'christ-liveth-in-me':       { yt:'8-YGFBhU538', start:1875, end:1987, service:'08/11/2024 - Sunday 10:30am Assembly' },
   'stepping-in-the-light':     { yt:'-AmTZgtWLWg', start:2830, end:2969, service:'End or Quarter1 Singing - Wed Night - 4/1/26' },
   'will-you-not-tell-it-today':{ yt:'OQgpTaSvC7k', start:482,  end:618,  service:'John the Baptist - Sun AM Worship Service - 9/20/26' },
-  'where-the-soul-never-dies': { yt:'UM1x68OZFC4', start:2606, end:2778, service:'Quarterly Singing - WED PM Bible Class - 12/30/2026' },
-  'just-as-i-am':              { yt:'UM1x68OZFC4', start:3952, end:4110, service:'Quarterly Singing - WED PM Bible Class - 12/30/2026' },
+  'where-the-soul-never-dies': { yt:'UM1x68OZFC4', start:2605, end:2778, service:'Quarterly Singing - WED PM Bible Class - 12/30/2026',
+    sung:{ S0_B0:2608.15, S0_B5:2617.5, S1_B10:2627.55, S1_B15:2637.9 } },
+  'just-as-i-am':              { yt:'UM1x68OZFC4', start:3950, end:4110, service:'Quarterly Singing - WED PM Bible Class - 12/30/2026',
+    sung:{ S0_B0:3953.45, S0_B5:3970.75 } },
   // full standalone a cappella videos (not Folsom church of Christ): play from 0:00 to the end of the video
   'in-the-garden':            { yt:'tGz4ua8so8c', start:0, end:null, full:true, channel:'John Rogers acapella Gospel Hymns', service:'I Come to the Garden Alone - acapella hymn with lyrics', dur:182 },
   'be-thou-my-vision':        { yt:'3Z3ryclhkPM', start:0, end:null, full:true, channel:'John Rogers acapella Gospel Hymns', service:'Be Thou My Vision - a Capella Hymn', dur:178 }
@@ -4538,6 +4540,8 @@ function vaPlayerReady(){
   const c = VA.clip; if (!c) return;
   const args = { videoId:c.yt, startSeconds:c.start }; if (c.end) args.endSeconds = c.end;
   try {
+    const from = vaCueFrom();
+    if (VA.pendingPlay && from != null){ args.startSeconds = from; S.run.from = from; S.run.askedAt = ctx.currentTime; }
     if (VA.pendingPlay){ VA.pendingPlay = false; VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c); VA.player.loadVideoById(args); }
     else if (VA.loadedKey !== vaKey(c) || VA.createdKey !== vaKey(c)){ VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c); VA.player.cueVideoById(args); }
   } catch (e) {}
@@ -4559,6 +4563,7 @@ function vaState(e){
       startRun(sectionBars(), runOpts('along'));
       VA.fromVideo = false;
     }
+    vaAlign();
     updateRunButtons();
   } else if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED || st === YT.PlayerState.CUED){
     const was = VA.playing;
@@ -4571,6 +4576,7 @@ function vaState(e){
 function vaStartGuard(){
   vaStopGuard();
   VA.guard = setInterval(() => {
+    vaAlign();
     const c = VA.clip; if (!c || !VA.player || !c.end) return;
     let t = 0; try { t = VA.player.getCurrentTime(); } catch (e) { return; }
     if (t >= c.end - 0.05){
@@ -4583,19 +4589,33 @@ function vaStartGuard(){
   }, 200);
 }
 function vaStopGuard(){ if (VA.guard){ clearInterval(VA.guard); VA.guard = null; } }
+// Songs with `sung` times (seconds in the church video when a line's first note is sung): every Play along
+// starts the video just before that line, and the first note on screen lands on the first sung note.
+function vaCueFrom(){ const r = S.run; return r && r.sungAt ? Math.max(0, r.sungAt - r.countIn * r.spb) : null; }
+function vaAlign(){
+  const r = S.run; if (!r || !r.voice || !r.sungAt || !VA.player || !VA.playing) return;
+  const now = ctx.currentTime; if (r.firstAt != null && now >= r.firstAt) return;
+  let t; try { t = VA.player.getCurrentTime(); } catch (e) { return; }
+  // skip a time from before the jump to this line
+  if (r.from != null && (t < r.from - 1 || t > r.from + (now - r.askedAt) + 0.6)) return;
+  const d = r.sungAt - t; if (!(d > 0 && d < 15)) return;
+  if (r.firstAt == null || now + d < r.firstAt){ r.firstAt = now + d; r.t0 = r.firstAt - r.countIn * r.spb; }
+}
 function vaPlayVideo(){
   const c = VA.clip; if (!c) return;
   if (!VA.ready || !VA.player || !VA.playerReady){ VA.pendingPlay = true; vaLoadApi(); vaEnsurePlayer(); return; }
+  const from = vaCueFrom(); if (from != null){ S.run.from = from; S.run.askedAt = ctx.currentTime; }
   try {
     const t = VA.player.getCurrentTime ? VA.player.getCurrentTime() : 0;
     const loaded = VA.loadedKey === vaKey(c);
     if (!loaded){
       VA.loadedKey = vaKey(c); $('#voicePlayer').dataset.clip = vaKey(c);
-      const args = { videoId:c.yt, startSeconds:c.start }; if (c.end) args.endSeconds = c.end;
+      const args = { videoId:c.yt, startSeconds:from != null ? from : c.start }; if (c.end) args.endSeconds = c.end;
       VA.player.loadVideoById(args);
     } else {
       if (VA.fromVideo){ VA.fromVideo = false; return; }
-      if (t < c.start - 0.5 || (c.end && t >= c.end - 0.3)) VA.player.seekTo(c.start, true);
+      if (from != null) VA.player.seekTo(from, true);
+      else if (t < c.start - 0.5 || (c.end && t >= c.end - 0.3)) VA.player.seekTo(c.start, true);
       VA.player.playVideo();
     }
   } catch (e) {}
@@ -4655,6 +4675,7 @@ startRun = function(barList, o){
   vaStartRun0(barList, o);
   if (voice && S.run){
     S.run.voice = true;
+    S.run.sungAt = (VA.clip.sung && barList[0] && VA.clip.sung[barList[0].k]) || 0;
     try { S.run.bus.gain.value = 0; } catch (e) {}
     if (!VA.playing) vaPlayVideo();
   }
