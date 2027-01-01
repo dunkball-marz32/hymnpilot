@@ -2570,11 +2570,11 @@ const $$ = s => [...document.querySelectorAll(s)];
 
 /* ---------- saved progress (per browser, optional) ---------- */
 let store = {};
-try { store = JSON.parse(localStorage.getItem('cmhBass') || '{}') || {}; } catch (e) { store = {}; }
+try { store = JSON.parse(localStorage.getItem('cmhBassTest') || '{}') || {}; } catch (e) { store = {}; }
 if (store.v !== 4) store = {v:4}; if (typeof store.bpm !== 'number') store.bpm = 66;
 if (typeof store.voice !== 'boolean') store.voice = true;
 if (store.sound !== 'hum') store.sound = 'voice';
-function save(){ try { localStorage.setItem('cmhBass', JSON.stringify(store)); } catch (e) {} }
+function save(){ try { localStorage.setItem('cmhBassTest', JSON.stringify(store)); } catch (e) {} }
 
 /* ---------- song library ---------- */
 const SONGS = window.HYMNPILOT_SONGS || [];
@@ -3760,7 +3760,7 @@ function sizeSheet(){
 if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(sizeSheet)).observe(scv);
 function idb(){
   return new Promise((res, rej) => {
-    try { const q = indexedDB.open('cmhBass', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }
+    try { const q = indexedDB.open('cmhBassTest', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }
     catch (e) { rej(e); }
   });
 }
@@ -4424,7 +4424,7 @@ $('#restoreLibrary').addEventListener('change',async e => {
       obj.put(mergedList,'songlist');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Restore interrupted.'));
     });}finally{db.close();}
     const merged={...store,...prefs,songs:{...store.songs,...prefs.songs},media:{...store.media,...prefs.media},micOn:false};
-    localStorage.setItem('cmhBass',JSON.stringify(merged));
+    localStorage.setItem('cmhBassTest',JSON.stringify(merged));
     $('#backupStatus').textContent='Restored. Reopening your rehearsal…';location.reload();
   }catch(error){$('#backupStatus').textContent='Backup not restored. '+error.message;}
 });
@@ -4738,6 +4738,8 @@ stopRun = function(){
   updateRunButtons();
 };
 const vaUpdateRunButtons0 = updateRunButtons;
+window.__T = { get S(){ return S; }, get VA(){ return VA; }, get SONG(){ return SONG; }, get ctx(){ return ctx; }, startRun:(...x) => startRun(...x), stopRun:() => stopRun(), sectionBars, runOpts, loadSong, FV:FOLSOM_VOICE };
+
 updateRunButtons = function(){
   vaUpdateRunButtons0();
   const st = $('#stopBtn');
